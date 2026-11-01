@@ -980,8 +980,8 @@ SynthDef("jungleCrowToy", { arg out, pan=0, amp=0.1, sustain=1, vibratoDepth=0, 
 	OffsetOut.ar(out, u*env);
 }).add;
 SynthDef(\noiseHarmony, {
-	arg amp=1,freq1=55,freq2=277.183,freq3=329.628,freq4=493.883,freq5=880,gain1=0,gain2=0,gain3=0,gain4=0,gain5=0;
-	var out=0,rq=0.05,source,eq,bands,freqs,gains,lpf,hpf;
+	arg amp=1,freq1=55,freq2=277.183,freq3=329.628,freq4=493.883,freq5=880,gain1=0,gain2=0,gain3=0,gain4=0,gain5=0,out=0;
+	var rq=0.05,source,eq,bands,freqs,gains,lpf,hpf;
 	source=WhiteNoise.ar(0.03!2)+BrownNoise.ar(0.03!2);
 	freqs = [freq1,freq2,freq3,freq4,freq5];
 	gains = [gain1,gain2,gain3,gain4,gain5];
