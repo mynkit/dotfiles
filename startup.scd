@@ -995,7 +995,7 @@ SynthDef(\noiseHarmony, {
 	eq = LPF.ar(eq, lpf);
 	eq = HPF.ar(eq, hpf);
 	Out.ar(out,eq*0.1*amp);
-}, [0.2]).add;
+}, [10]).add;
 SynthDef("drone", {
 	arg freq = 430, amp = 0.2, parFreq=0, pan2Freq=0, pan=0,
 	vibratoFreq=3, vibratoDepth=0, actave=1, reverb=0, ice=0, numHarm=2, lpf=7000, out=4;
