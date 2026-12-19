@@ -1246,6 +1246,28 @@ SynthDef(\uptosnuff, { |out=0, amp=0, freq=37.1, pan=0, tone=1200, drive=1.5, hi
 	sig = sig + (HPF.ar(PinkNoise.ar(0.01), 1500) * hiss); // 高域のヒス
 	Out.ar(out, Pan2.ar(sig * env * amp.lag(ampLag), pan));
 }, [0, 10, 0.1, 0.1, 0.1, 10, 10, 10, 0, 0, 0]).add;
+SynthDef(\szenario, { |out=0, amp=0, freq=49.8, pan=0, width=0.8, tone=600, drive=3, fuzz=1, wobble=1, ampLag=4, gate=1, release=6|
+	// 実測ピーク(Hz)。freq=49.8 (G1) に対する比として使う
+	var hz = [83.5, 99.6, 126, 149.4, 168.5, 189, 199.2, 252, 266.6, 298.8, 332.5, 348.6, 377.9, 399.9, 448.2, 566.9, 596.2, 670, 878.9, 1097, 1322];
+	var dbs = [-16, -10, -18, -8, -18, 0, -15, -8, -10, -12, -5, -15, -15, -15, -6, -21, -9, -21, -26, -28, -26];
+	var f = freq.lag(0.5);
+	var env = EnvGen.kr(Env.asr(0.01, 1, release, -3), gate, doneAction: 2);
+	// 各音を別々の位置に置き、ゆっくり動かす (width=0 でモノラル)
+	var sig = Mix.fill(hz.size, { |i|
+		var lvl = LFNoise1.kr(Rand(0.3, 1.0) * wobble).range(0.05, 1).squared; // 音ごとの出入り
+		var pos = LFNoise1.kr(Rand(0.05, 0.2)).range(-1, 1) * width;
+		Pan2.ar(SinOsc.ar(f * (hz[i] / 49.8), Rand(0, 2pi)) * dbs[i].dbamp * lvl, pos)
+	});
+	// ザラザラは左右で別のノイズ・別のタイミング
+	var grit = {
+		var burst = (LFNoise1.kr(12).max(0).squared * 2) + Decay2.kr(Dust.kr(6), 0.002, 0.04);
+		Mix(BPF.ar(WhiteNoise.ar, [4300, 8000], 0.25)) * burst * 0.15
+	}.dup(2) * fuzz;
+	sig = (sig * drive * 1.4).tanh;            // 左右それぞれで飽和
+	sig = LPF.ar(sig, tone.lag(0.5));
+	sig = (sig + grit) * 0.5;
+	Out.ar(out, Balance2.ar(sig[0], sig[1], pan) * env * amp.lag(ampLag));
+}).add;
 // =======================
 // Orbit monitor synth
 // =======================
