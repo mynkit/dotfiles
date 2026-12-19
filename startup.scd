@@ -1245,7 +1245,7 @@ SynthDef(\uptosnuff, { |out=0, amp=0, freq=37.1, pan=0, tone=1200, drive=1.5, hi
 	sig = LPF.ar(sig, tone.lag(0.5));          // 1kHz以上はほぼ無い
 	sig = sig + (HPF.ar(PinkNoise.ar(0.01), 1500) * hiss); // 高域のヒス
 	Out.ar(out, Pan2.ar(sig * env * amp.lag(ampLag), pan));
-}).add;
+}, [0, 10, 0.1, 0.1, 0.1, 10, 10, 10, 0, 0, 0]).add;
 // =======================
 // Orbit monitor synth
 // =======================
