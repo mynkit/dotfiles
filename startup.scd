@@ -1194,7 +1194,7 @@ SynthDef(\personare, {
 	// 広帯域のノイズ床 (ゆっくり動く帯域の強調と左右別のムラを付ける)
 	var bed = (HPF.ar(src, 60) * 1.6
 		+ (BPF.ar(src, { LFNoise1.kr(0.25).exprange(600, 6000) } ! 2, 0.6) * 2.5))
-		* ({ LFNoise1.kr(1.5).range(0.6, 1.2) } ! 2) * noise;
+	* ({ LFNoise1.kr(1.5).range(0.6, 1.2) } ! 2) * noise;
 	// ときどき混ざる小さな粒 (両チャンネル別々に)
 	var grains = Decay2.ar(Dust.ar(0.4 ! 2), 0.002, 0.08) * HPF.ar(src, 1500) * grain * 5;
 	// nlpf でノイズ床と粒の高域だけをカットする (和音には掛からない)
@@ -1208,6 +1208,44 @@ SynthDef(\personare, {
 	sig = (sig * 0.8).tanh * 0.95;
 	Out.ar(out, sig * amp);
 }, [0, 10.1, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]).add;
+SynthDef(\firebranch, { |out, pan, sustain=1, speed=1, cracks=0, decay=1, gap=1|
+	var maxCracks = 4;
+	var num = Select.kr(cracks > 0, [IRand(2, 4), cracks]); // cracks=0 なら 2〜4 を抽選
+	var time = Sweep.ar(0, 1); // 発音開始からの秒数
+	var sr = SampleRate.ir;
+	var start = 0;
+	var sig = Mix.fill(maxCracks, { |i|
+		var dur = Rand(0.0035, 0.006) * decay;   // 1クラックの長さ
+		var amp = Rand(0.45, 0.8);               // クラックごとの振幅
+		var pitch = Rand(0.8, 1.3) * speed;      // 帯域の抽選
+		var lpfA = (2pi * 450 * pitch / sr).min(1);
+		var hpfA = 1 / (1 + (2pi * 120 / sr));
+		var t = (time - start) / dur;            // クラック内の位置 0〜1
+		var env = (1 - t).squared * (t * 13.3).min(1) * (t >= 0) * (t < 1) * (i < num);
+		var n = WhiteNoise.ar;
+		n = OnePole.ar(OnePole.ar(n, 1 - lpfA), 1 - lpfA);
+		n = FOS.ar(n, hpfA, hpfA.neg, hpfA);
+		start = start + dur + (Rand(0.05, 0.1) * gap); // 次のクラックの開始時刻
+		n * env * amp
+	});
+	Out.ar(out, DirtPan.ar(sig * 0.8, ~dirt.numChannels, pan));
+}).add;
+SynthDef(\uptosnuff, { |out=0, amp=0, freq=37.1, pan=0, tone=1200, drive=1.5, hiss=1, wobble=1, ampLag=4, gate=1, release=6|
+	// ルートからの半音数: D1 A1 B1 F#2 A2 B2 C#3 D3 E3 F#3 A3 C#4 D4 E4 F#4 A4 B4 C#5 F#5 B5
+	var semis = [0, 7, 9, 16, 19, 21, 23, 24, 26, 28, 31, 35, 36, 38, 40, 43, 45, 47, 52, 57];
+	var dbs = [-5, -14, -15, -6, -9, 0, -10, -14, -12, -12, -25, -27, -26, -21, -10, -25, -21, -25, -23, -25];
+	var f = freq.lag(0.5);
+	var env = EnvGen.kr(Env.asr(0.01, 1, release, -3), gate, doneAction: 2);
+	var sig = Mix.fill(semis.size, { |i|
+		var drift = LFNoise2.kr(Rand(0.1, 0.3)).range(-0.06, 0.06).midiratio; // ±6セントの揺れ
+		var lvl = LFNoise1.kr(Rand(0.3, 1.2) * wobble).range(0.1, 1).squared; // 音ごとの出入り
+		SinOsc.ar(f * semis[i].midiratio * drift, Rand(0, 2pi)) * dbs[i].dbamp * lvl
+	});
+	sig = (sig * 0.35 * drive).tanh;          // 軽い飽和で倍音を足す
+	sig = LPF.ar(sig, tone.lag(0.5));          // 1kHz以上はほぼ無い
+	sig = sig + (HPF.ar(PinkNoise.ar(0.01), 1500) * hiss); // 高域のヒス
+	Out.ar(out, Pan2.ar(sig * env * amp.lag(ampLag), pan));
+}).add;
 // =======================
 // Orbit monitor synth
 // =======================
