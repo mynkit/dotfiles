@@ -1282,6 +1282,32 @@ SynthDef(\orbitMonitor, { |inbus, outbus, orbitIndex=0|
 	// 20Hzで振幅をlanguage側にプッシュ
 	SendReply.kr(Impulse.kr(20), '/orbitAmp', [orbitIndex, amp]);
 }).add;
+SynthDef(\momentan, { |out=0, amp=0, freq=131.1, pan=0, width=0.8, tone=800, drive=1, air=1, whine=1, wobble=1, ampLag=4, gate=1, release=6|
+	// 実測ピーク(Hz)。freq=131.1 (C3) に対する比として使う。262.2/264.4 と 523.7/529.5 はうなりの対
+	var hz = [76.9, 131.1, 156, 175, 195.6, 235.8, 262.2, 264.4, 295.2, 312, 391.1, 468, 523.7, 529.5, 589, 624, 706];
+	var dbs = [-20, -4, -2, -23, -14, -9, -3, 0, -6, -5, -11, -14, -7, -12, -20, -14, -26];
+	var f = freq.lag(0.5);
+	var env = EnvGen.kr(Env.asr(0.01, 1, release, -3), gate, doneAction: 2);
+	// 本体: 各音を別々の位置に置く。出入りは浅め
+	var sig = Mix.fill(hz.size, { |i|
+		var lvl = LFNoise1.kr(Rand(0.2, 0.6) * wobble).range(0.4, 1);
+		var pos = LFNoise1.kr(Rand(0.05, 0.2)).range(-1, 1) * width;
+		Pan2.ar(SinOsc.ar(f * (hz[i] / 131.1), Rand(0, 2pi)) * dbs[i].dbamp * lvl, pos)
+	});
+	// 高域のきらめき: 2つの帯に細いサイン波を密集させ、1本ずつ明滅させる
+	var shimmer = Mix.fill(12, {
+		Pan2.ar(SinOsc.ar(ExpRand(8700, 9800)) * LFNoise1.kr(Rand(1, 3)).max(0), Rand(-1.0, 1.0))
+	}) * 0.012;
+	var shimmerLow = Mix.fill(8, {
+		Pan2.ar(SinOsc.ar(ExpRand(4400, 5300)) * LFNoise1.kr(Rand(1, 3)).max(0), Rand(-1.0, 1.0))
+	}) * 0.007;
+	// 13.9kHz の点滅する単音
+	var tone14k = SinOsc.ar(13900) * LFNoise1.kr(3).max(0).squared * 0.03 * whine;
+	sig = (sig * 0.3 * drive).tanh;
+	sig = LPF.ar(LPF.ar(sig, tone.lag(0.5)), tone.lag(0.5)); // 1kHzで急に切れる
+	sig = sig + ((shimmer + shimmerLow + tone14k) * air);
+	Out.ar(out, Balance2.ar(sig[0], sig[1], pan) * env * amp.lag(ampLag));
+}).add;
 // =======================
 // Orbit monitor setup
 // =======================
